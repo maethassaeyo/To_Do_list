@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>To Do list</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --primary-light: #a29bfe;
+            --success: #00b894;
+            --danger: #ff7675;
+            --warning: #fdcb6e;
+            --dark: #2d3436;
+            --light: #dfe6e9;
+            --bg-gradient: linear-gradient(135deg, #81ecec 0%, #74b9ff 100%);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            background: var(--bg-gradient);
+            margin: 0; min-height: 100vh;
+            display: flex; justify-content: center;
+            padding: 20px 10px; color: var(--dark);
+        }
+
+        .container { width: 100%; max-width: 850px; }
+
+        /* --- Header --- */
+        header { text-align: center; margin-bottom: 25px; color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { margin: 0; font-weight: 600; font-size: 28px; }
+        
+        .clock-widget {
+            margin-top: 10px; background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(5px); display: inline-block; padding: 8px 20px;
+            border-radius: 50px; border: 1px solid rgba(255,255,255,0.4);
+        }
+        #realTimeClock { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+        #currentDate { font-size: 14px; opacity: 0.9; }
+
+        /* --- Input Card --- */
+        .input-card {
+            background: rgba(255, 255, 255, 0.95); padding: 25px;
+            border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+
+        .input-group { display: flex; gap: 12px; margin-bottom: 15px; }
+
+        input, select {
+            font-family: 'Prompt', sans-serif; padding: 14px 16px;
+            border: 2px solid #eee; border-radius: 12px; font-size: 16px; outline: none; transition: 0.3s;
+        }
+        input:focus, select:focus { border-color: var(--primary); background: #fff; }
+        input[type="text"] { flex: 2; }
+        
+        button.add-btn {
+            background: var(--primary); color: white; border: none; padding: 0 30px;
+            border-radius: 12px; font-size: 16px; font-weight: 500; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3); transition: 0.2s;
+        }
+        button.add-btn:hover { background: #5649c0; transform: translateY(-2px); }
+
+        /* --- Quick Chips Scroll --- */
+        .quick-scroll {
+            display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px;
+            scrollbar-width: none; align-items: center;
+        }
+        .quick-scroll::-webkit-scrollbar { display: none; }
+
+        .chip-btn {
+            background: #f1f2f6; border: none; padding: 8px 16px;
+            border-radius: 20px; font-family: 'Prompt', sans-serif; font-size: 13px;
+            color: #636e72; cursor: pointer; white-space: nowrap; transition: 0.2s;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .chip-btn:hover { background: var(--primary-light); color: white; }
+        
+        /* ปุ่ม Custom */
+        .chip-custom { border: 1px dashed var(--primary); color: var(--primary); background: rgba(108, 92, 231, 0.05); }
+        .chip-custom:hover { background: var(--primary); color: white; border-style: solid; }
+
+        /* ปุ่ม Add Shortcut */
+        .chip-add { background: var(--dark); color: white; font-weight: bold; width: 35px; height: 35px; padding: 0; justify-content: center; border-radius: 50%; font-size: 18px; flex-shrink: 0; }
+        
+        /* ปุ่ม Clear */
+        .chip-btn.clear { color: var(--danger); background: rgba(255, 118, 117, 0.1); margin-left: auto; }
+
+        /* --- Modal (Popup) --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); backdrop-filter: blur(3px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-box {
+            background: white; padding: 25px; border-radius: 20px; width: 90%; max-width: 350px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 15px; text-align: center; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-full { flex: 1; padding: 10px; border-radius: 10px; border: none; cursor: pointer; font-weight: 500; font-family: 'Prompt'; }
+        .btn-save { background: var(--primary); color: white; }
+        .btn-cancel { background: #eee; color: #666; }
+
+        /* --- Board & Tasks --- */
+        .board { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .column {
+            background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(10px);
+            border-radius: 20px; padding: 20px; min-height: 250px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05); border: 1px solid rgba(255,255,255,0.6);
+        }
+        .column-header { display: flex; justify-content: center; margin-bottom: 20px; font-weight: 600; font-size: 18px; }
+        .h-todo { color: var(--danger); } .h-done { color: var(--success); }
+        
+        ul { list-style: none; padding: 0; margin: 0; }
+        li {
+            background: white; border-radius: 14px; padding: 15px; margin-bottom: 12px;
+            display: flex; align-items: flex-start; gap: 12px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.03); transition: all 0.3s;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .custom-checkbox {
+            width: 24px; height: 24px; border: 2px solid #ddd; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; margin-top: 2px;
+        }
+        li.done .custom-checkbox { background: var(--success); border-color: var(--success); }
+        li.done .custom-checkbox::after { content: '✔'; color: white; font-size: 14px; }
+        
+        .task-content { flex-grow: 1; }
+        .task-text { font-size: 16px; line-height: 1.5; color: var(--dark); word-break: break-word; }
+        .meta-info { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 12px; }
+        
+        .badge { padding: 4px 10px; border-radius: 8px; font-weight: 600; color: white; font-size: 11px; }
+        .badge-due { background: #eee; color: #666; }
+        .badge-late { background: var(--warning); color: #8a5b00; }
+        .badge-ontime { background: var(--success); }
+        .badge-overdue { background: var(--danger); animation: pulse 1.5s infinite; }
+        
+        .btn-del { background: transparent; border: none; color: #b2bec3; cursor: pointer; font-size: 18px; padding: 5px; margin-left: auto; }
+        .btn-del:hover { color: var(--danger); }
+        
+        li.done { background: #f8f9fa; opacity: 0.8; }
+        li.done .task-text { text-decoration: line-through; color: #b2bec3; }
+        .empty-state { text-align: center; color: #b2bec3; padding: 30px 0; font-size: 14px; }
+        .empty-icon { font-size: 40px; display: block; margin-bottom: 10px; opacity: 0.5; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        @media (max-width: 768px) {
+            .board { grid-template-columns: 1fr; }
+            .input-group { flex-direction: column; }
+            input[type="text"], input[type="datetime-local"], button.add-btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>To Do list</h1>
+            <div class="clock-widget">
+                <div id="realTimeClock">--:--:--</div>
+                <div id="currentDate">loading...</div>
+            </div>
+        </header>
+        
+        <div class="input-card">
+            <div class="input-group">
+                <input type="text" id="todoInput" placeholder="✨ วันนี้จะทำอะไรดี?">
+                <input type="datetime-local" id="todoDate">
+                <button class="add-btn" onclick="addTask()">เพิ่มงาน</button>
+            </div>
+
+            <div class="quick-scroll" id="shortcutContainer">
+                </div>
+        </div>
+
+        <div class="board">
+            <div class="column">
+                <div class="column-header h-todo">🔥 ต้องทำ</div>
+                <ul id="incompleteList"></ul>
+            </div>
+            <div class="column">
+                <div class="column-header h-done">🎉 เสร็จแล้ว</div>
+                <ul id="completedList"></ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="addShortcutModal">
+        <div class="modal-box">
+            <div class="modal-title">🛠️ สร้างปุ่มลัดใหม่</div>
+            
+            <label style="font-size:14px; color:#666;">ชื่อปุ่ม:</label>
+            <input type="text" id="scName" placeholder="เช่น งีบ 20 นาที" style="width:100%; margin-bottom:10px;">
+            
+            <label style="font-size:14px; color:#666;">อีกกี่...</label>
+            <div style="display:flex; gap:10px;">
+                <input type="number" id="scValue" value="1" style="width:80px;">
+                <select id="scUnit" style="flex:1;">
+                    <option value="minutes">นาที (Minutes)</option>
+                    <option value="hours">ชั่วโมง (Hours)</option>
+                    <option value="days">วัน (Days)</option>
+                </select>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-full btn-cancel" onclick="closeModal()">ยกเลิก</button>
+                <button class="btn-full btn-save" onclick="saveNewShortcut()">บันทึก</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. System Config ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('realTimeClock').innerText = now.toLocaleTimeString('th-TH', { hour12: false });
+            document.getElementById('currentDate').innerText = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        }
+        setInterval(updateClock, 1000); updateClock();
+
+        const inputBox = document.getElementById("todoInput");
+        const dateBox = document.getElementById("todoDate");
+        const incompleteList = document.getElementById("incompleteList");
+        const completedList = document.getElementById("completedList");
+        const shortcutContainer = document.getElementById("shortcutContainer");
+
+        // --- 2. Custom Shortcuts Logic ---
+        // ค่าเริ่มต้น
+        let defaultShortcuts = [
+            { id: 'def_1', label: '☀️ พรุ่งนี้เช้า', type: 'preset', val: 'tmr_9' },
+            { id: 'def_2', label: '🌇 พรุ่งนี้เย็น', type: 'preset', val: 'tmr_17' }
+        ];
+
+        // โหลด Custom Shortcuts
+        let userShortcuts = JSON.parse(localStorage.getItem('myCustomShortcuts')) || [
+            { id: 'demo_1', label: '⏱️ +1 ชม.', type: 'custom', val: 1, unit: 'hours' }
+        ];
+
+        function renderShortcuts() {
+            shortcutContainer.innerHTML = '';
+
+            // 1. ปุ่ม System Presets (ค่า default)
+            defaultShortcuts.forEach(sc => {
+                let btn = document.createElement('button');
+                btn.className = 'chip-btn';
+                btn.innerText = sc.label;
+                btn.onclick = () => setPresetTime(sc.val);
+                shortcutContainer.appendChild(btn);
+            });
+
+            // 2. ปุ่ม User Custom (ผู้ใช้สร้างเอง)
+            userShortcuts.forEach(sc => {
+                let btn = document.createElement('button');
+                btn.className = 'chip-btn chip-custom';
+                btn.innerText = sc.label;
+                btn.title = "คลิกขวา/กดค้าง เพื่อลบ";
+                btn.onclick = () => setCustomTime(sc.val, sc.unit);
+                
+                // คลิกขวาเพื่อลบ (Desktop) / กดค้าง (Mobile logic จำลองด้วย contextmenu)
+                btn.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    if(confirm(`ต้องการลบปุ่ม "${sc.label}" หรือไม่?`)) {
+                        deleteShortcut(sc.id);
+                    }
+                });
+
+                shortcutContainer.appendChild(btn);
+            });
+
+            // 3. ปุ่มบวก (+)
+            let addBtn = document.createElement('button');
+            addBtn.className = 'chip-btn chip-add';
+            addBtn.innerText = '+';
+            addBtn.onclick = openModal;
+            shortcutContainer.appendChild(addBtn);
+
+            // 4. ปุ่ม Clear Time
+            let clearBtn = document.createElement('button');
+            clearBtn.className = 'chip-btn clear';
+            clearBtn.innerText = '❌ ไม่ระบุ';
+            clearBtn.onclick = () => dateBox.value = "";
+            shortcutContainer.appendChild(clearBtn);
+        }
+
+        // ฟังก์ชันคำนวณเวลา (Presets)
+        function setPresetTime(type) {
+            const now = new Date();
+            let target = new Date(now);
+            if (type === 'tmr_9') { target.setDate(now.getDate() + 1); target.setHours(9, 0, 0, 0); }
+            else if (type === 'tmr_17') { target.setDate(now.getDate() + 1); target.setHours(17, 0, 0, 0); }
+            applyTime(target);
+        }
+
+        // ฟังก์ชันคำนวณเวลา (Custom)
+        function setCustomTime(val, unit) {
+            const now = new Date();
+            let target = new Date(now);
+            val = parseInt(val);
+
+            if (unit === 'minutes') target.setMinutes(now.getMinutes() + val);
+            if (unit === 'hours') target.setHours(now.getHours() + val);
+            if (unit === 'days') target.setDate(now.getDate() + val);
+            
+            applyTime(target);
+        }
+
+        function applyTime(dateObj) {
+            dateObj.setMinutes(dateObj.getMinutes() - dateObj.getTimezoneOffset());
+            dateBox.value = dateObj.toISOString().slice(0, 16);
+        }
+
+        // --- Modal & Management ---
+        const modal = document.getElementById('addShortcutModal');
+        function openModal() { 
+            document.getElementById('scName').value = '';
+            document.getElementById('scValue').value = '30';
+            modal.style.display = 'flex'; 
+        }
+        function closeModal() { modal.style.display = 'none'; }
+        
+        function saveNewShortcut() {
+            const name = document.getElementById('scName').value;
+            const val = document.getElementById('scValue').value;
+            const unit = document.getElementById('scUnit').value;
+
+            if(!name) { alert("ตั้งชื่อปุ่มก่อนนะครับ"); return; }
+
+            const newSC = {
+                id: Date.now().toString(),
+                label: name,
+                type: 'custom',
+                val: val,
+                unit: unit
+            };
+
+            userShortcuts.push(newSC);
+            localStorage.setItem('myCustomShortcuts', JSON.stringify(userShortcuts));
+            renderShortcuts();
+            closeModal();
+        }
+
+        function deleteShortcut(id) {
+            userShortcuts = userShortcuts.filter(sc => sc.id !== id);
+            localStorage.setItem('myCustomShortcuts', JSON.stringify(userShortcuts));
+            renderShortcuts();
+        }
+
+        // --- 3. Todo Core Logic (เหมือนเดิม) ---
+        loadData();
+        renderShortcuts(); // เรียก Render ปุ่มครั้งแรก
+
+        function addTask() {
+            if (inputBox.value.trim() === '') { alert("กรุณาใส่ชื่องานก่อนนะ!"); return; }
+            const taskObj = { text: inputBox.value, due: dateBox.value, doneAt: null, id: Date.now() };
+            incompleteList.prepend(createListItem(taskObj)); 
+            inputBox.value = ""; dateBox.value = ""; 
+            saveData(); checkEmpty();
+        }
+
+        function createListItem(taskObj) {
+            let li = document.createElement("li");
+            if(taskObj.doneAt) li.classList.add('done');
+            
+            let checkDiv = document.createElement("div");
+            checkDiv.className = "custom-checkbox";
+            checkDiv.onclick = () => toggleTask(li, taskObj);
+
+            let contentDiv = document.createElement("div");
+            contentDiv.className = "task-content";
+            
+            let textSpan = document.createElement("div");
+            textSpan.className = "task-text";
+            textSpan.innerText = taskObj.text;
+            contentDiv.appendChild(textSpan);
+
+            let metaDiv = document.createElement("div");
+            metaDiv.className = "meta-info";
+
+            if (taskObj.due) {
+                const dueObj = new Date(taskObj.due);
+                const niceDue = dueObj.toLocaleString('th-TH', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+                if (taskObj.doneAt) {
+                    const doneObj = new Date(taskObj.doneAt);
+                    const niceDone = doneObj.toLocaleString('th-TH', { month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'});
+                    if (doneObj > dueObj) metaDiv.innerHTML += `<span class="badge badge-late">🐢 ช้า (${niceDone})</span>`;
+                    else metaDiv.innerHTML += `<span class="badge badge-ontime">👍 ทัน (${niceDone})</span>`;
+                } else {
+                    const now = new Date();
+                    if (now > dueObj) metaDiv.innerHTML += `<span class="badge badge-overdue">⚠️ เกิน! (${niceDue})</span>`;
+                    else metaDiv.innerHTML += `<span class="badge badge-due">📅 กำหนด: ${niceDue}</span>`;
+                }
+            } else if (taskObj.doneAt) {
+                 const doneObj = new Date(taskObj.doneAt);
+                 metaDiv.innerHTML += `<span class="badge badge-ontime" style="background:#b2bec3">✔ เสร็จ: ${doneObj.toLocaleString('th-TH', {timeStyle:'short'})}</span>`;
+            }
+            contentDiv.appendChild(metaDiv);
+
+            let btnDel = document.createElement("button");
+            btnDel.className = "btn-del";
+            btnDel.innerHTML = "&times;";
+            btnDel.onclick = (e) => { e.stopPropagation(); li.style.opacity = '0'; setTimeout(()=> {li.remove(); saveData(); checkEmpty();}, 300); };
+
+            li.appendChild(checkDiv); li.appendChild(contentDiv); li.appendChild(btnDel);
+            li.taskData = taskObj;
+            return li;
+        }
+
+        function toggleTask(li, taskObj) {
+            li.style.transform = "scale(0.95)";
+            setTimeout(() => {
+                li.remove();
+                if (taskObj.doneAt) { taskObj.doneAt = null; incompleteList.prepend(createListItem(taskObj)); }
+                else { taskObj.doneAt = new Date().toISOString(); completedList.prepend(createListItem(taskObj)); }
+                saveData(); checkEmpty();
+            }, 200);
+        }
+
+        function saveData() {
+            const todos = []; const dones = [];
+            Array.from(incompleteList.children).forEach(li => { if(li.taskData) todos.push(li.taskData); });
+            Array.from(completedList.children).forEach(li => { if(li.taskData) dones.push(li.taskData); });
+            localStorage.setItem("modernTasks_todo", JSON.stringify(todos));
+            localStorage.setItem("modernTasks_done", JSON.stringify(dones));
+        }
+
+        function loadData() {
+            const todos = JSON.parse(localStorage.getItem("modernTasks_todo")) || [];
+            const dones = JSON.parse(localStorage.getItem("modernTasks_done")) || [];
+            todos.forEach(obj => incompleteList.appendChild(createListItem(obj)));
+            dones.forEach(obj => completedList.appendChild(createListItem(obj)));
+            checkEmpty();
+        }
+
+        function checkEmpty() {
+            if(incompleteList.children.length===0) incompleteList.innerHTML=`<li class='empty-state' style='background:none;box-shadow:none;'><span class='empty-icon'>📭</span>ว่างแล้ว! พักผ่อนได้</li>`;
+            if(completedList.children.length===0) completedList.innerHTML=`<li class='empty-state' style='background:none;box-shadow:none;'><span class='empty-icon'>💡</span>ยังไม่มีงานที่เสร็จ</li>`;
+        }
+
+        inputBox.addEventListener("keypress", function(event) { if (event.key === "Enter") addTask(); });
+        setInterval(() => { saveData(); incompleteList.innerHTML=''; completedList.innerHTML=''; loadData(); }, 60000);
+    </script>
+</body>
+</html>
